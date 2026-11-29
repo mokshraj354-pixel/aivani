@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI वाणी – बोलकर बात करो</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&family=Hind:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#15132b;--panel:#1f1c3d;--line:#38336b;--text:#eeebff;--mute:#9d98c9;--saffron:#ffb547;--teal:#5ee1c8;--me:#2d2860}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:radial-gradient(900px 500px at 80% -10%,#2a2470 0,transparent 60%),var(--ink);color:var(--text);font:400 16px/1.6 Hind,system-ui,sans-serif;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.logo{font:700 24px 'Baloo 2',sans-serif;letter-spacing:.2px}
+.logo span{color:var(--saffron)}
+header .sp{flex:1}
+select,.chip{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer}
+.chip[aria-pressed=true]{border-color:var(--teal);color:var(--teal)}
+#chat{flex:1;overflow-y:auto;padding:20px 16px;display:flex;flex-direction:column;gap:12px;max-width:820px;width:100%;margin:0 auto}
+.msg{max-width:86%;padding:10px 14px;border-radius:18px;white-space:pre-wrap;word-wrap:break-word}
+.msg.u{align-self:flex-end;background:var(--me);border-bottom-right-radius:4px}
+.msg.a{align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.err{border-color:#ff7a7a;color:#ffb3b3}
+.msg code{background:#0f0d24;padding:1px 6px;border-radius:6px;font-size:14px}
+.msg pre{background:#0f0d24;padding:10px;border-radius:10px;overflow-x:auto;margin:6px 0}
+.hello{margin:auto;text-align:center;color:var(--mute);max-width:420px}
+.hello h1{font:700 30px/1.2 'Baloo 2',sans-serif;color:var(--text);margin-bottom:6px}
+.sugs{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}
+.dots span{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:var(--mute);animation:b 1s infinite}
+.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,80%,100%{opacity:.25}40%{opacity:1}}
+form{display:flex;gap:8px;padding:12px 16px 16px;max-width:820px;width:100%;margin:0 auto}
+textarea{flex:1;resize:none;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:22px;padding:11px 16px;font:inherit;max-height:140px}
+textarea:focus,button:focus-visible,select:focus-visible{outline:2px solid var(--saffron);outline-offset:2px}
+.ib{width:46px;height:46px;border-radius:50%;border:0;background:var(--panel);color:var(--text);border:1px solid var(--line);font-size:20px;cursor:pointer;flex:none}
+.ib.go{background:var(--saffron);color:#2a1d00;border-color:var(--saffron)}
+.ib.mic.on{background:var(--teal);color:#06302a;border-color:var(--teal)}
+footer{text-align:center;font-size:12px;color:var(--mute);padding:0 0 10px}
+footer a{color:var(--mute)}
+/* Voice overlay */
+#vo{position:fixed;inset:0;background:rgba(21,19,43,.97);display:none;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;text-align:center;z-index:5}
+#vo.show{display:flex}
+.orb{width:170px;height:170px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe0a3,var(--saffron) 45%,#e0702a);box-shadow:0 0 60px rgba(255,181,71,.45);border:0;cursor:pointer;transition:transform .2s}
+.orb.listening{animation:pulse 1.4s ease-in-out infinite;background:radial-gradient(circle at 35% 30%,#b8fff0,var(--teal) 50%,#1d9a85);box-shadow:0 0 70px rgba(94,225,200,.5)}
+.orb.thinking{animation:spin 1.2s linear infinite;border-radius:42% 58% 55% 45%}
+.orb.speaking{animation:talk .55s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.12)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes talk{0%,100%{transform:scale(1)}30%{transform:scale(1.14)}60%{transform:scale(.97)}}
+#vs{font:700 22px 'Baloo 2',sans-serif}
+#vt{color:var(--mute);min-height:3.2em;max-width:520px}
+@media (prefers-reduced-motion:reduce){.orb,.dots span{animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">AI <span>वाणी</span></div>
+  <div class="sp"></div>
+  <select id="lang" aria-label="बोलने की भाषा"><option value="hi-IN">हिंदी</option><option value="en-IN">English</option></select>
+  <button class="chip" id="spk" aria-pressed="true" title="जवाब बोलकर सुनाओ">🔊 आवाज़</button>
+</header>
+
+<main id="chat" aria-live="polite">
+  <div class="hello" id="hello">
+    <h1>नमस्ते! मैं वाणी हूँ</h1>
+    <p>लिखकर या बोलकर पूछिए। मैं हिंदी, English और Hinglish तीनों समझती हूँ।</p>
+    <div class="sugs">
+      <button class="chip" data-q="आज की ताज़ा खबरें बताओ">आज की खबरें</button>
+      <button class="chip" data-q="मुझे एक आसान पनीर रेसिपी बताओ">पनीर रेसिपी</button>
+      <button class="chip" data-q="Python में calculator का code लिखो">Python code</button>
+    </div>
+  </div>
+</main>
+
+<form id="f">
+  <button type="button" class="ib mic" id="mic" aria-label="बोलकर लिखो">🎤</button>
+  <textarea id="in" rows="1" placeholder="यहाँ लिखिए…" aria-label="संदेश"></textarea>
+  <button type="button" class="ib" id="vbtn" aria-label="Voice बातचीत शुरू करो" title="Voice बातचीत">🎧</button>
+  <button type="submit" class="ib go" aria-label="भेजो">➤</button>
+</form>
+<footer><a href="privacy.html">Privacy</a> · AI से मिली जानकारी एक बार जाँच लें</footer>
+
+<div id="vo" role="dialog" aria-label="Voice बातचीत">
+  <button class="orb" id="orb" aria-label="रोको या बोलना शुरू करो"></button>
+  <div id="vs">सुन रही हूँ…</div>
+  <div id="vt"></div>
+  <button class="chip" id="vend">बातचीत खत्म करो</button>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const chat=$('#chat'),inp=$('#in'),vo=$('#vo'),orb=$('#orb');
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const synth=window.speechSynthesis;
+let history=[],busy=false,speakOn=true,voiceMode=false,rec=null,speaking=false;
+
+const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const md=t=>esc(t).replace(/```(?:\w+)?\n?([\s\S]*?)```/g,'<pre>$1</pre>').replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>');
+
+function add(cls,html){
+  $('#hello')?.remove();
+  const d=document.createElement('div');d.className='msg '+cls;d.innerHTML=html;
+  chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;
+}
+
+async function ask(text,voice){
+  history.push({role:'user',text});
+  const wait=add('a','<span class="dots"><span></span><span></span><span></span></span>');
+  busy=true;
+  try{
+    const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history,voice})});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'कुछ गड़बड़ हुई');
+    history.push({role:'model',text:d.reply});
+    wait.innerHTML=md(d.reply);
+    return d.reply;
+  }catch(e){
+    history.pop();
+    wait.className='msg a err';
+    wait.textContent=(e.message.includes('429')||/quota|limit/i.test(e.message))?'आज की free limit पूरी हो गई। थोड़ी देर बाद कोशिश करें।':'त्रुटि: '+e.message;
+    return null;
+  }finally{busy=false;chat.scrollTop=chat.scrollHeight}
+}
+
+function clean(t){return t.replace(/```[\s\S]*?```/g,' कोड ऊपर लिखा है। ').replace(/[*_`#>]/g,'').replace(/https?:\/\/\S+/g,'')}
+function speak(text,done){
+  if(!synth){done&&done();return}
+  synth.cancel();
+  const u=new SpeechSynthesisUtterance(clean(text));
+  const hi=/[\u0900-\u097F]/.test(text);
+  u.lang=hi?'hi-IN':'en-IN';
+  const v=synth.getVoices().find(v=>v.lang.replace('_','-').startsWith(u.lang))||synth.getVoices().find(v=>v.lang.startsWith(hi?'hi':'en'));
+  if(v)u.voice=v;
+  u.onstart=()=>{speaking=true};
+  u.onend=u.onerror=()=>{speaking=false;done&&done()};
+  synth.speak(u);
+}
+function stopSpeak(){synth&&synth.cancel();speaking=false}
+
+async function sendText(text){
+  text=text.trim();if(!text||busy)return;
+  add('u',esc(text));inp.value='';inp.style.height='auto';
+  const reply=await ask(text,false);
+  if(reply&&speakOn)speak(reply);
+}
+
+/* Mic: chat me bolkar likhna */
+function dictate(){
+  if(!SR)return alert('इस ब्राउज़र में voice सपोर्ट नहीं है। Chrome इस्तेमाल करें।');
+  stopSpeak();
+  const r=new SR();r.lang=$('#lang').value;r.interimResults=true;
+  $('#mic').classList.add('on');
+  r.onresult=e=>{inp.value=[...e.results].map(x=>x[0].transcript).join('');if(e.results[e.results.length-1].isFinal)sendText(inp.value)};
+  r.onend=r.onerror=()=>$('#mic').classList.remove('on');
+  r.start();
+}
+
+/* Voice बातचीत: सुनो -> सोचो -> बोलो -> फिर सुनो */
+function setO(state,status,text){orb.className='orb '+state;$('#vs').textContent=status;$('#vt').textContent=text||''}
+function listen(){
+  if(!voiceMode||busy||speaking)return;
+  stopSpeak();
+  rec=new SR();rec.lang=$('#lang').value;rec.interimResults=true;
+  let got='';
+  setO('listening','सुन रही हूँ…','बोलिए');
+  rec.onresult=e=>{got=[...e.results].map(x=>x[0].transcript).join('');$('#vt').textContent=got};
+  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){setO('','माइक की अनुमति दें','ब्राउज़र में माइक allow करें');voiceMode=false}};
+  rec.onend=async()=>{
+    if(!voiceMode)return;
+    if(!got.trim())return setTimeout(listen,300);
+    add('u',esc(got));
+    setO('thinking','सोच रही हूँ…',got);
+    const reply=await ask(got,true);
+    if(!voiceMode)return;
+    if(!reply)return setO('','कुछ गड़बड़ हुई','ऑर्ब दबाकर फिर बोलिए');
+    setO('speaking','बोल रही हूँ…',reply);
+    speak(reply,()=>{if(voiceMode)listen()});
+  };
+  try{rec.start()}catch(_){}
+}
+function startVoice(){
+  if(!SR)return alert('इस ब्राउज़र में voice सपोर्ट नहीं है। Android पर Chrome इस्तेमाल करें।');
+  voiceMode=true;vo.classList.add('show');listen();
+}
+function endVoice(){voiceMode=false;try{rec&&rec.abort()}catch(_){}stopSpeak();vo.classList.remove('show')}
+
+orb.onclick=()=>{ // ऑर्ब दबाओ: बोलना रोककर फिर सुनो
+  if(speaking){stopSpeak();listen()}else if(!busy){try{rec&&rec.abort()}catch(_){}setTimeout(listen,200)}
+};
+$('#vend').onclick=endVoice;
+$('#vbtn').onclick=startVoice;
+$('#mic').onclick=dictate;
+$('#spk').onclick=e=>{speakOn=!speakOn;e.currentTarget.setAttribute('aria-pressed',speakOn);if(!speakOn)stopSpeak()};
+$('#f').onsubmit=e=>{e.preventDefault();sendText(inp.value)};
+inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText(inp.value)}});
+inp.addEventListener('input',()=>{inp.style.height='auto';inp.style.height=Math.min(inp.scrollHeight,140)+'px'});
+document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>sendText(b.dataset.q));
+if(synth)synth.onvoiceschanged=()=>{};
+</script>
+</body>
+</html>
