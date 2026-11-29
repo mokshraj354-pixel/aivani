@@ -6,7 +6,8 @@ module.exports = async (req, res) => {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return res.status(500).json({ error: 'GEMINI_API_KEY Vercel me set nahi hai' });
 
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  // Pehla model na mile to agla try hota hai
+const models = [process.env.GEMINI_MODEL, 'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'].filter(Boolean);
   const { messages = [], voice = false } = req.body || {};
 
   const contents = messages.slice(-20).map((m) => ({
@@ -28,7 +29,7 @@ module.exports = async (req, res) => {
       ? `- Ye voice conversation hai: jawab chhota rakho (1 se 3 vaakya), bina markdown, bina list ya emoji ke, jaise bolkar baat karte hain.`
       : `- Zarurat ho tabhi list ya code block use karo.`);
 
-  const call = async (withSearch) => {
+  const call = async (withSearch, model) => {
     const body = {
       systemInstruction: { parts: [{ text: system }] },
       contents,
@@ -43,9 +44,14 @@ module.exports = async (req, res) => {
   };
 
   try {
-    let r = await call(true);
-    if (!r.ok) r = await call(false); // search tool na chale to bina search ke try karo
-    const data = await r.json();
+    let r, data;
+    for (const model of models) {
+      r = await call(true, model);
+      if (!r.ok && r.status !== 404 && r.status !== 429) r = await call(false, model); // search tool na chale to bina search ke
+      data = await r.json();
+      const m = (data.error && data.error.message) || '';
+      if (r.ok || !(r.status === 404 || /no longer available|not found|not supported/i.test(m))) break;
+    }
     if (!r.ok) {
       const msg = (data.error && data.error.message) || 'Gemini se jawab nahi mila';
       return res.status(r.status === 429 ? 429 : 502).json({ error: msg });
@@ -57,3 +63,4 @@ module.exports = async (req, res) => {
     return res.status(500).json({ error: 'Server error: ' + e.message });
   }
 };
+
